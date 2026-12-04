@@ -5,7 +5,8 @@ from paddleocr import PaddleOCR
 
 def load_ocr_engine():
     """Khởi tạo model PaddleOCR một lần để Streamlit cache lại."""
-    return PaddleOCR(use_angle_cls=True, lang="en")
+    # enable_mkldnn=False tránh lỗi NotImplementedError trên CPU Linux (Streamlit Cloud)
+    return PaddleOCR(use_angle_cls=True, lang="en", enable_mkldnn=False)
 
 
 def preprocess_image(image_rgb: np.ndarray, max_width: int = 1280) -> np.ndarray:
@@ -33,10 +34,19 @@ def run_ocr(image_rgb: np.ndarray, ocr_engine, conf_threshold: float = 0.6) -> d
     annotated_bgr = image_bgr.copy()
 
     if result and result[0] is not None:
-        for line in result[0]:
-            box = np.array(line[0], dtype=np.int32)
-            text = line[1][0].strip()
-            confidence = float(line[1][1])
+        first = result[0]
+        # PaddleOCR 3.x (PaddleX) trả về dict-like với rec_texts, rec_scores, rec_polys/dt_polys
+        if isinstance(first, dict) or (hasattr(first, "keys") and "rec_texts" in first):
+            polys = first.get("rec_polys") if "rec_polys" in first else first.get("dt_polys", [])
+            entries = zip(polys, first.get("rec_texts", []), first.get("rec_scores", []))
+        else:
+            # PaddleOCR 2.x trả về list các [box, (text, confidence)]
+            entries = ((line[0], line[1][0], line[1][1]) for line in first)
+
+        for raw_box, raw_text, raw_conf in entries:
+            box = np.array(raw_box, dtype=np.int32)
+            text = str(raw_text).strip()
+            confidence = float(raw_conf)
 
             if confidence >= conf_threshold and text:
                 texts.append(text)
