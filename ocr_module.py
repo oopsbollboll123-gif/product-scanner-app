@@ -1,3 +1,10 @@
+import os
+
+# Tắt MKLDNN / PIR trước khi import paddleocr để tránh lỗi NotImplementedError trên CPU Linux
+os.environ.setdefault("FLAGS_use_mkldnn", "0")
+os.environ.setdefault("PADDLE_PDX_ENABLE_MKLDNN_BYDEFAULT", "0")
+os.environ.setdefault("FLAGS_enable_pir_api", "0")
+
 import cv2
 import numpy as np
 from paddleocr import PaddleOCR
