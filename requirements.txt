@@ -1,0 +1,8 @@
+streamlit
+paddlepaddle
+paddleocr
+yake
+requests
+pillow
+opencv-python-headless
+numpy
