@@ -1,0 +1,15 @@
+[theme]
+base = "light"
+primaryColor = "#163A2E"
+backgroundColor = "#F6F6EE"
+secondaryBackgroundColor = "#EAEDE5"
+textColor = "#163A2E"
+linkColor = "#163A2E"
+borderColor = "#D7DDD2"
+font = "'Plus Jakarta Sans':https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+headingFont = "'Fraunces':https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,500;0,600;1,400;1,500&display=swap"
+baseRadius = "12px"
+buttonRadius = "10px"
+showWidgetBorder = true
+paddingTop = "1.5rem"
+paddingBottom = "2.5rem"
