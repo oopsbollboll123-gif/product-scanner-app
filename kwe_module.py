@@ -39,7 +39,6 @@ def _is_noise_phrase(phrase: str) -> bool:
     cleaned = phrase.strip()
     if len(cleaned) < 2 or cleaned.isdigit():
         return True
-    # Bỏ các thông số điện/kích thước đơn lẻ như 3.7V, 1200mAh, 30pcs, 173.2*71*100
     if re.fullmatch(r"[\d\.\*\-xX]+(v|w|a|ma|mah|hz|mm|cm|g|kg|pcs)?", cleaned.lower()):
         return True
 
@@ -55,35 +54,41 @@ def _is_noise_phrase(phrase: str) -> bool:
     return False
 
 
+def _is_product_code(token: str) -> bool:
+    """Nhận diện token là mã sản phẩm (vd: AB4103-black-GJ, AB4103, A17-120P2A), tránh mã kệ K-38-02."""
+    clean = token.strip("-./")
+    if len(clean) < 4:
+        return False
+    has_digit = any(c.isdigit() for c in clean)
+    alpha_count = sum(1 for c in clean if c.isalpha())
+    # Ít nhất 2 chữ cái + có số (loại trừ đơn vị 1200mAh, 3.7V, 30pcs)
+    if not (has_digit and alpha_count >= 2):
+        return False
+    if re.fullmatch(r"[\d\.]+(mah|hz|pcs|mm|cm|kg)", clean.lower()):
+        return False
+    return True
+
+
 def _product_score(phrase: str, yake_score: float, rel_height: float = 0.0) -> float:
-    """
-    Chấm điểm ưu tiên cụm từ đại diện sản phẩm:
-    1. Kích thước chữ TO trên ảnh (rel_height gần 1.0 -> thưởng cực lớn).
-    2. Có từ ngữ nghĩa loại sản phẩm (loa, bluetooth, laptop, vivobook...).
-    3. Có tên hãng viết HOA hoặc mã model chữ+số (AB4103-black-GJ, 16X, GOOJODOQ).
-    """
+    """Chấm điểm ưu tiên cụm từ đại diện tên/loại sản phẩm."""
     score = 1.0 / (yake_score + 0.05)
     tokens = phrase.split()
     phrase_low = phrase.lower()
 
-    # Ưu tiên mạnh chữ TO (dựa theo chiều cao bounding box so với chữ to nhất trong ảnh)
     if rel_height >= 0.75:
         score += 45.0
     elif rel_height >= 0.55:
         score += 25.0
 
-    # Thưởng nếu chứa từ khóa ngữ nghĩa loại sản phẩm ("loa bluetooth", "speaker"...)
     if any(hint in phrase_low for hint in PRODUCT_HINTS):
-        score += 30.0
+        score += 35.0
 
-    # Thưởng nếu có token chứa cả chữ và số (cụm có ít nhất 2 chữ cái để tránh mã kệ kiểu K-38-02)
     alpha_count = sum(1 for c in phrase if c.isalpha())
     if alpha_count >= 2 and any(re.search(r"[A-Za-z]", t) and re.search(r"[0-9]", t) for t in tokens):
-        score += 22.0
+        score += 20.0
 
-    # Thưởng nếu có từ viết HOA toàn bộ >= 3 ký tự (tên hãng/model: ASUS, GOOJODOQ...)
     upper_tokens = sum(1 for t in tokens if len(t) >= 3 and t.isupper() and any(c.isalpha() for c in t))
-    score += upper_tokens * 18.0
+    score += upper_tokens * 15.0
 
     if 2 <= len(tokens) <= 4:
         score += 8.0
@@ -91,15 +96,34 @@ def _product_score(phrase: str, yake_score: float, rel_height: float = 0.0) -> f
     return score
 
 
+def _find_best_product_code(lines_with_height: list[tuple[str, float]], exclude_phrase: str) -> str:
+    """Tìm mã sản phẩm nổi bật nhất (ưu tiên mã chữ to, dài, có >=2 chữ cái + số)."""
+    best_code = ""
+    best_score = -1.0
+    exclude_low = exclude_phrase.lower()
+
+    for line, rel_h in lines_with_height:
+        for token in line.split():
+            if not _is_product_code(token):
+                continue
+            if token.lower() in exclude_low:
+                continue
+            code_score = rel_h * 50.0 + len(token) * 2.0 + (10.0 if "-" in token else 0.0)
+            if code_score > best_score:
+                best_score = code_score
+                best_code = token
+
+    return best_code
+
+
 def extract_keywords(ocr_input, max_keywords: int = 2) -> dict:
     """
-    Trích xuất cụm từ khóa đại diện sản phẩm.
+    Trích xuất kết hợp: [Từ khóa chính / Tên sản phẩm] + [Mã sản phẩm nếu có].
     ocr_input có thể là list[dict] từ ocr_module (có 'text', 'height') hoặc str thuần.
     """
     if not ocr_input:
         return {"keywords": [], "query": ""}
 
-    # Chuẩn hóa đầu vào về danh sách (text, rel_height)
     if isinstance(ocr_input, str):
         raw_items = [{"text": line, "height": 1.0} for line in ocr_input.splitlines()]
     else:
@@ -121,7 +145,6 @@ def extract_keywords(ocr_input, max_keywords: int = 2) -> dict:
     kw_extractor = yake.KeywordExtractor(lan="en", n=3, dedupLim=0.8, top=20)
     raw_keywords = kw_extractor.extract_keywords(joined_text)
 
-    # Map từ khóa YAKE về chiều cao chữ tương ứng của dòng chứa nó
     candidates = []
     for kw, y_score in raw_keywords:
         kw_clean = kw.strip()
@@ -131,7 +154,6 @@ def extract_keywords(ocr_input, max_keywords: int = 2) -> dict:
         )
         candidates.append((kw_clean, y_score, matched_h))
 
-    # Đưa trực tiếp các dòng gốc ngắn (<= 5 từ) làm ứng viên (giữ nguyên mã/tên sản phẩm trên nhãn to)
     for line, rel_h in lines_with_height:
         if 1 <= len(line.split()) <= 5:
             candidates.append((line, 0.05, rel_h))
@@ -143,18 +165,29 @@ def extract_keywords(ocr_input, max_keywords: int = 2) -> dict:
         ranked.append((_product_score(phrase, y_score, rel_h), phrase))
 
     ranked.sort(key=lambda x: x[0], reverse=True)
+    if not ranked:
+        return {"keywords": [], "query": ""}
 
-    selected = []
-    for _score, phrase in ranked:
-        p_low = phrase.lower()
-        if any(p_low in s.lower() or s.lower() in p_low for s in selected):
-            continue
-        selected.append(phrase)
-        has_model_code = any(re.search(r"[A-Za-z]", t) and re.search(r"[0-9]", t) for t in phrase.split())
-        if len(selected) == 1 and len(phrase.split()) >= 2 and has_model_code:
-            break
-        if len(selected) >= max_keywords:
-            break
+    # 1. Chọn từ khóa chính (ưu tiên cụm mô tả tên/loại sản phẩm)
+    main_keyword = ranked[0][1]
+    selected = [main_keyword]
+
+    # 2. Nếu có thêm mã sản phẩm riêng (vd: AB4103-black-GJ) chưa nằm trong từ khóa chính -> ghép thêm
+    if max_keywords >= 2:
+        product_code = _find_best_product_code(lines_with_height, main_keyword)
+        if product_code:
+            selected.append(product_code)
+        else:
+            # Nếu không có mã sản phẩm riêng, kiểm tra nếu main_keyword chưa có mã model thì lấy thêm ứng viên #2
+            has_code_in_main = any(
+                re.search(r"[A-Za-z]", t) and re.search(r"[0-9]", t) for t in main_keyword.split()
+            )
+            if not has_code_in_main:
+                for _score, phrase in ranked[1:]:
+                    p_low = phrase.lower()
+                    if p_low not in main_keyword.lower() and main_keyword.lower() not in p_low:
+                        selected.append(phrase)
+                        break
 
     query = " ".join(selected)
     return {"keywords": selected, "query": query}
