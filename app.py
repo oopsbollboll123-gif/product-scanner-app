@@ -35,7 +35,7 @@ if uploaded_file is not None:
         t0 = time.time()
         ocr_engine = get_ocr_engine()
         ocr_out = run_ocr(image_rgb, ocr_engine)
-        kwe_out = extract_keywords(ocr_out["full_text"])
+        kwe_out = extract_keywords(ocr_out["items"])
         elapsed = time.time() - t0
 
     col1, col2 = st.columns(2)

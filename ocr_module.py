@@ -47,6 +47,7 @@ def run_ocr(image_rgb: np.ndarray, ocr_engine, conf_threshold: float = 0.6) -> d
 
     texts = []
     boxes = []
+    items = []
     annotated_bgr = image_bgr.copy()
 
     if result and result[0] is not None:
@@ -65,8 +66,19 @@ def run_ocr(image_rgb: np.ndarray, ocr_engine, conf_threshold: float = 0.6) -> d
             confidence = float(raw_conf)
 
             if confidence >= conf_threshold and text:
+                # Tính chiều cao & diện tích khung chữ để ưu tiên chữ to (tên/mã sản phẩm)
+                xs = box[:, 0]
+                ys = box[:, 1]
+                box_w = float(xs.max() - xs.min())
+                box_h = float(ys.max() - ys.min())
                 texts.append(text)
                 boxes.append(box.tolist())
+                items.append({
+                    "text": text,
+                    "height": box_h,
+                    "area": box_w * box_h,
+                    "conf": confidence,
+                })
                 # Vẽ khung xanh lá lên ảnh
                 cv2.polylines(annotated_bgr, [box], isClosed=True, color=(0, 255, 0), thickness=2)
 
@@ -75,5 +87,6 @@ def run_ocr(image_rgb: np.ndarray, ocr_engine, conf_threshold: float = 0.6) -> d
         "texts": texts,
         "full_text": "\n".join(texts),
         "boxes": boxes,
+        "items": items,
         "annotated_image": annotated_rgb,
     }
