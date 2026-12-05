@@ -50,7 +50,11 @@ if uploaded_file is not None:
 
     # 3. Cho phép chỉnh sửa từ khóa trước khi tìm kiếm
     st.subheader("Từ khóa trích xuất")
-    query_input = st.text_input("Từ khóa tìm kiếm (có thể sửa lại nếu cần):", value=kwe_out["query"])
+    query_input = st.text_input(
+        "Từ khóa tìm kiếm (có thể sửa lại nếu cần):",
+        value=kwe_out["query"],
+        key=f"query_input_{hash(kwe_out['query'])}",
+    )
 
     if st.button("Tìm kiếm sản phẩm trên Google", type="primary"):
         api_key = st.secrets.get("SERPER_API_KEY", "")
