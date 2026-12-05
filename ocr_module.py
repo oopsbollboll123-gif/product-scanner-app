@@ -4,6 +4,8 @@ import os
 os.environ.setdefault("FLAGS_use_mkldnn", "0")
 os.environ.setdefault("PADDLE_PDX_ENABLE_MKLDNN_BYDEFAULT", "0")
 os.environ.setdefault("FLAGS_enable_pir_api", "0")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
 
 import cv2
 import numpy as np
@@ -11,12 +13,19 @@ from paddleocr import PaddleOCR
 
 
 def load_ocr_engine():
-    """Khởi tạo model PaddleOCR một lần để Streamlit cache lại."""
-    # enable_mkldnn=False tránh lỗi NotImplementedError trên CPU Linux (Streamlit Cloud)
-    return PaddleOCR(use_angle_cls=True, lang="en", enable_mkldnn=False)
+    """Khởi tạo model PaddleOCR bản nhẹ (mobile) để không tràn RAM trên Streamlit Cloud."""
+    return PaddleOCR(
+        lang="en",
+        text_detection_model_name="PP-OCRv5_mobile_det",
+        text_recognition_model_name="en_PP-OCRv5_mobile_rec",
+        use_doc_orientation_classify=False,
+        use_doc_unwarping=False,
+        use_textline_orientation=False,
+        enable_mkldnn=False,
+    )
 
 
-def preprocess_image(image_rgb: np.ndarray, max_width: int = 1280) -> np.ndarray:
+def preprocess_image(image_rgb: np.ndarray, max_width: int = 960) -> np.ndarray:
     """Resize ảnh quá lớn để OCR nhanh hơn nhưng vẫn giữ độ nét."""
     h, w = image_rgb.shape[:2]
     if w > max_width:
