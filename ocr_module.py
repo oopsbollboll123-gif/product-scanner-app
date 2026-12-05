@@ -70,7 +70,7 @@ def run_ocr(image_rgb: np.ndarray, ocr_engine, conf_threshold: float = 0.6) -> d
                 # Vẽ khung xanh lá lên ảnh
                 cv2.polylines(annotated_bgr, [box], isClosed=True, color=(0, 255, 0), thickness=2)
 
-    annotated_rgb = cv2.cvtColor(annotated_bgr, cv2.COLOR_BGR2RGB)
+    annotated_rgb = np.ascontiguousarray(cv2.cvtColor(annotated_bgr, cv2.COLOR_BGR2RGB))
     return {
         "texts": texts,
         "full_text": "\n".join(texts),

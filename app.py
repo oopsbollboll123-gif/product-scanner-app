@@ -43,7 +43,7 @@ if uploaded_file is not None:
         st.image(image_rgb, use_container_width=True)
     with col2:
         st.subheader(f"Vùng chữ nhận diện ({elapsed:.2f}s)")
-        st.image(ocr_out["annotated_image"], use_container_width=True)
+        st.image(Image.fromarray(ocr_out["annotated_image"]), use_container_width=True)
 
     with st.expander("Xem văn bản OCR thô", expanded=False):
         st.text(ocr_out["full_text"] or "Không đọc được chữ nào.")
