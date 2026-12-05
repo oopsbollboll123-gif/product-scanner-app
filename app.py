@@ -1,4 +1,5 @@
 import time
+from urllib.parse import quote_plus
 import numpy as np
 import streamlit as st
 from PIL import Image
@@ -74,11 +75,16 @@ if uploaded_file is not None:
             if not results:
                 st.info("Không tìm thấy sản phẩm phù hợp.")
             else:
+                st.link_button(
+                    f"🌐 Mở tìm kiếm '{query_input}' trực tiếp trên Google",
+                    f"https://www.google.com/search?q={quote_plus(query_input)}",
+                )
                 st.subheader(f"Kết quả gợi ý ({len(results)} sản phẩm)")
                 cols = st.columns(3)
                 for idx, prod in enumerate(results):
                     with cols[idx % 3]:
                         if prod["thumbnail"]:
                             st.image(prod["thumbnail"], use_container_width=True)
-                        st.markdown(f"**[{prod['title']}]({prod['link']})**")
+                        st.markdown(f"**{prod['title']}**")
                         st.caption(prod["snippet"])
+                        st.link_button("Mở trên Google / Cửa hàng", prod["link"])

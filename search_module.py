@@ -1,3 +1,4 @@
+from urllib.parse import quote_plus
 import requests
 
 
@@ -28,14 +29,23 @@ def search_products(query: str, api_key: str, num_results: int = 6) -> list[dict
     if shopping_items:
         products = []
         for item in shopping_items[:num_results]:
+            title = item.get("title", "Không có tiêu đề")
             price = item.get("price", "")
             source = item.get("source", "")
             snippet = " • ".join(part for part in [price, source] if part)
+
+            raw_link = item.get("link") or item.get("productLink") or item.get("googleUrl") or ""
+            if not raw_link.startswith(("http://", "https://")):
+                # Fallback sang link tìm kiếm Google thực tế nếu Serper Shopping không trả URL trực tiếp
+                search_q = f"{title} {source}".strip()
+                raw_link = f"https://www.google.com/search?q={quote_plus(search_q)}"
+
+            thumb = item.get("imageUrl") or item.get("thumbnail") or ""
             products.append({
-                "title": item.get("title", "Không có tiêu đề"),
-                "link": item.get("link", ""),
+                "title": title,
+                "link": raw_link,
                 "snippet": snippet,
-                "thumbnail": item.get("thumbnail", ""),
+                "thumbnail": thumb,
             })
         return products
 
